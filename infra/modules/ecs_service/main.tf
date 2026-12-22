@@ -112,7 +112,7 @@ data "aws_iam_policy_document" "read_secrets" {
 
   statement {
     actions   = ["secretsmanager:GetSecretValue"]
-    resources = ["*"]
+    resources = var.secret_arns
   }
 }
 
@@ -187,13 +187,15 @@ resource "aws_ecs_service" "app" {
   launch_type     = "FARGATE"
   desired_count   = var.desired_count
 
+  # Never drop below desired capacity during a deploy, and roll back by itself
+  # if the new tasks fail to become healthy.
   deployment_minimum_healthy_percent = 100
   deployment_maximum_percent         = 200
   health_check_grace_period_seconds  = 30
 
   deployment_circuit_breaker {
-    enable   = false
-    rollback = false
+    enable   = true
+    rollback = true
   }
 
   network_configuration {
