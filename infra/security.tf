@@ -3,7 +3,8 @@
 #
 #   internet --80/443--> [alb] --8080--> [app] --5432--> [db]
 #
-# LAB: the reviewer flagged two rules in this file. See README, task 2.
+# Each hop references the previous group by ID, never by CIDR, and egress is
+# closed down as tightly as ingress.
 
 resource "aws_security_group" "alb" {
   name        = "${local.name}-alb"
@@ -82,19 +83,21 @@ resource "aws_vpc_security_group_egress_rule" "app_to_db" {
 
 resource "aws_vpc_security_group_egress_rule" "app_to_aws_apis" {
   security_group_id = aws_security_group.app.id
-  description       = "All outbound"
+  description       = "HTTPS to ECR, CloudWatch Logs and Secrets Manager"
   cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "-1"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
 }
 
 # --- DB ----------------------------------------------------------------------
 # No egress rules at all: the database never initiates a connection.
 
 resource "aws_vpc_security_group_ingress_rule" "db_from_app" {
-  security_group_id = aws_security_group.db.id
-  description       = "PostgreSQL from inside the VPC"
-  cidr_ipv4         = var.vpc_cidr
-  ip_protocol       = "tcp"
-  from_port         = 5432
-  to_port           = 5432
+  security_group_id            = aws_security_group.db.id
+  description                  = "Only tasks may reach the database"
+  referenced_security_group_id = aws_security_group.app.id
+  ip_protocol                  = "tcp"
+  from_port                    = 5432
+  to_port                      = 5432
 }
