@@ -62,7 +62,7 @@ resource "aws_db_parameter_group" "this" {
 
   parameter {
     name  = "rds.force_ssl"
-    value = "0"
+    value = "1"
   }
 
   lifecycle {
@@ -81,7 +81,7 @@ resource "aws_db_instance" "this" {
   storage_type          = "gp3"
   allocated_storage     = var.allocated_storage
   max_allocated_storage = var.allocated_storage * 2
-  storage_encrypted     = false
+  storage_encrypted     = true
 
   db_name  = var.db_name
   username = var.username
@@ -90,13 +90,13 @@ resource "aws_db_instance" "this" {
   # appears in a tfvars file or in the Terraform state.
   manage_master_user_password = true
 
-  multi_az               = false
+  multi_az               = var.multi_az
   db_subnet_group_name   = aws_db_subnet_group.this.name
   vpc_security_group_ids = [var.security_group_id]
   publicly_accessible    = false
   parameter_group_name   = aws_db_parameter_group.this.name
 
-  backup_retention_period   = 0
+  backup_retention_period   = var.backup_retention_days
   copy_tags_to_snapshot     = true
   deletion_protection       = var.deletion_protection
   skip_final_snapshot       = var.skip_final_snapshot
