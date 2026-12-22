@@ -1,7 +1,7 @@
 # Three-tier VPC across var.az_count Availability Zones.
 #   public - ALB and NAT gateways only
 #   app    - ECS tasks; outbound through NAT, no inbound from the internet
-#   data   - RDS
+#   data   - RDS; no route to the internet in either direction
 
 variable "name" {
   type = string
@@ -36,7 +36,7 @@ locals {
   app_cidrs    = [for i in range(var.az_count) : cidrsubnet(var.cidr, 4, i + 4)]
   data_cidrs   = [for i in range(var.az_count) : cidrsubnet(var.cidr, 4, i + 8)]
 
-  nat_count = 1
+  nat_count = var.single_nat_gateway ? 1 : var.az_count
 }
 
 resource "aws_vpc" "this" {
@@ -142,7 +142,7 @@ resource "aws_route_table" "app" {
 
   route {
     cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.this[0].id
+    nat_gateway_id = aws_nat_gateway.this[var.single_nat_gateway ? 0 : count.index].id
   }
 
   tags = { Name = "${var.name}-app-${local.azs[count.index]}" }
@@ -155,13 +155,9 @@ resource "aws_route_table_association" "app" {
   route_table_id = aws_route_table.app[count.index].id
 }
 
+# Deliberately no default route: the data tier is isolated.
 resource "aws_route_table" "data" {
   vpc_id = aws_vpc.this.id
-
-  route {
-    cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.this[0].id
-  }
 
   tags = { Name = "${var.name}-data" }
 }
